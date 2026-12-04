@@ -83,7 +83,7 @@ In Go, `os.Args` preserves `--` exactly. Options must precede `--`; everything a
 ## Boundaries
 
 ### Always
-- Any time code is changed such that results from running that code are changed, a test file must be changed as well, and 90% code coverage is required (the `scripts/` folder is explicitly excluded from this rule).
+- For executable behavior changes, add or update meaningful behavioral tests and apply the coverage scope and metrics in the `programming` skill.
 - Automatically record all new user instructions in the most appropriate `AGENTS.md` file upon receipt (and check first if conflicts exist).
 - Run `just check` (static analysis, race tests, and coverage enforcement) and `go mod tidy -diff` before declaring work complete.
 - `just check` also runs race detection and enforces at least 90% statement coverage by combining fresh unit-test coverage with instrumented compiled CLI/daemon execution. Inspect `.tmp/coverage.out` and `.tmp/coverage-merged/`; never combine artifacts from different revisions.
