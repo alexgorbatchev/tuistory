@@ -141,6 +141,7 @@ func TestSkillOutputContract(t *testing.T) {
 
 func TestRootCommand_Help(t *testing.T) {
 	t.Setenv("AGENT", "0")
+	t.Setenv("AI_AGENT", "")
 	out, err := executeCommand("--help")
 	if err != nil {
 		t.Fatalf("help failed: %v", err)
