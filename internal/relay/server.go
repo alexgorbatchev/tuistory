@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/coder/websocket"
 	"github.com/remorses/tuistory/internal/session"
@@ -18,6 +19,8 @@ import (
 // Protocol identifies the CLI wire contract, independently of release ordering.
 // TypeScript daemons use a different argv layout and must not accept Go clients.
 const Protocol = "tuistory-go/1"
+
+const attachWriteTimeout = 5 * time.Second
 
 // SessionInfo models the JSON representation of an active session.
 type SessionInfo struct {
@@ -229,8 +232,15 @@ func (s *Server) handleAttach(w http.ResponseWriter, r *http.Request) {
 					}
 
 					// Atomically replay history and register live delivery, without gaps.
-					unsubData = attachedSession.SubscribeWithBuffer(func(ctx context.Context, data string) {
-						if err := conn.Write(ctx, websocket.MessageBinary, []byte(data)); err != nil {
+					unsubData = attachedSession.SubscribeWithBuffer(func(subscriptionCtx context.Context, data string) {
+						if subscriptionCtx.Err() != nil {
+							return
+						}
+						// Canceling a WebSocket write closes the connection. Let an
+						// in-flight frame finish so shutdown can send its reason.
+						writeCtx, cancelWrite := context.WithTimeout(ctx, attachWriteTimeout)
+						defer cancelWrite()
+						if err := conn.Write(writeCtx, websocket.MessageBinary, []byte(data)); err != nil {
 							cancel()
 						}
 					})
