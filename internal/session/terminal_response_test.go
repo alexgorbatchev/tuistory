@@ -66,25 +66,35 @@ func TestTerminalRepliesReachChild(t *testing.T) {
 }
 
 func TestTerminalReplyBackpressureDoesNotBlockClose(t *testing.T) {
-	s := launchTestSession(t, LaunchOptions{Command: "sh", Args: []string{"-c", "trap '' HUP TERM; stty raw -echo; printf ready; while :; do printf '\033[c'; done"}})
-	if _, err := s.WaitForText("ready", time.Second); err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		if len(s.terminalReplyQueue) == cap(s.terminalReplyQueue) {
-			break
+	var s *Session
+	if !t.Run("close", func(t *testing.T) {
+		s = launchTestSession(t, LaunchOptions{Command: "sh", Args: []string{"-c", "trap '' HUP TERM; stty raw -echo; printf ready; while :; do printf '\033[c'; done"}})
+		if _, err := s.WaitForText("ready", time.Second); err != nil {
+			t.Fatal(err)
 		}
-		time.Sleep(time.Millisecond)
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			if len(s.terminalReplyQueue) == cap(s.terminalReplyQueue) {
+				break
+			}
+			time.Sleep(time.Millisecond)
+		}
+		if len(s.terminalReplyQueue) != cap(s.terminalReplyQueue) {
+			t.Fatal("child did not fill the terminal response queue")
+		}
+		closed := make(chan struct{})
+		go func() { s.Close("test"); close(closed) }()
+		select {
+		case <-closed:
+		case <-time.After(time.Second):
+			t.Fatal("terminal response backpressure blocked Close")
+		}
+	}) {
+		return
 	}
-	if len(s.terminalReplyQueue) != cap(s.terminalReplyQueue) {
-		t.Fatal("child did not fill the terminal response queue")
-	}
-	closed := make(chan struct{})
-	go func() { s.Close("test"); close(closed) }()
 	select {
-	case <-closed:
-	case <-time.After(time.Second):
-		t.Fatal("terminal response backpressure blocked Close")
+	case <-s.closeDone:
+	default:
+		t.Fatal("test cleanup returned before session shutdown finished")
 	}
 }

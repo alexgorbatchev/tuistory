@@ -2,6 +2,7 @@ package session
 
 import (
 	"bytes"
+	"context"
 	"image/png"
 	"os"
 	"strings"
@@ -445,7 +446,13 @@ func launchTestSession(t *testing.T, opts LaunchOptions) *Session {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { s.Close("test") })
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), killGraceDuration+3*time.Second)
+		defer cancel()
+		if err := s.CloseAndWait(ctx, "test"); err != nil {
+			t.Errorf("joining test session shutdown: %v", err)
+		}
+	})
 	return s
 }
 
